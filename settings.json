@@ -1,0 +1,18 @@
+{
+ "rules": [
+  {
+   "id": "r1",
+   "name": "朝の通勤",
+   "enabled": true,
+   "station": "手稲",
+   "direction": "札幌・岩見沢方面",
+   "days": [1, 2, 3, 4, 5],
+   "start": "06:00",
+   "end": "09:00",
+   "interval": 2,
+   "minDelay": 5
+  }
+ ],
+ "windowBefore": 30,
+ "windowAfter": 60
+}

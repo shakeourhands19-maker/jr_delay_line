@@ -1,0 +1,59 @@
+name: JR遅延チェック
+
+on:
+  schedule:
+    # 30分おきに起動（日本時間・UTCに関係なく毎日）。
+    # 設定画面で決めた時間帯が近くなければ数秒で終了、
+    # 時間帯に入っていればその間ずっと動き続けて、設定した間隔で確認します。
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "once = 今すぐ1回チェックして結果をLINEに送る / loop = 通常動作"
+        type: choice
+        options: [once, loop]
+        default: once
+
+permissions:
+  contents: write
+
+concurrency:
+  # 定期実行どうしは重ならないようにする（今すぐチェックは別枠）
+  group: jr-delay-${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'once' && 'once' || 'loop' }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 遅延チェック
+        timeout-minutes: 350
+        env:
+          LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
+          LINE_USER_ID: ${{ secrets.LINE_USER_ID }}
+          MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'loop' }}
+          SETTINGS_FROM_GIT: "1"
+          LOOP_MAX_MIN: "340"
+          PYTHONUNBUFFERED: "1"
+        run: python check_delay.py
+
+      - name: 送信済みの記録を保存
+        if: always()
+        run: |
+          if [ -n "$(git status --porcelain state.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add state.json
+            git commit -q -m "state update [skip ci]"
+            for i in 1 2 3; do
+              git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q && break
+              sleep 5
+            done
+          fi

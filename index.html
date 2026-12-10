@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b7a3e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="JR遅延通知">
+<title>JR遅延通知 設定</title>
+<style>
+  :root {
+    --bg: #f3f5f4; --card: #fff; --text: #1d2420; --sub: #66716b; --line: #dde3df;
+    --accent: #0b7a3e; --accent-weak: #e3f2e9; --danger: #c0392b; --chip: #eef1ef;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121614; --card: #1c211e; --text: #e8ece9; --sub: #9aa59f; --line: #2f3632;
+      --accent: #3fbf74; --accent-weak: #1f3a2a; --danger: #ff7a6b; --chip: #262c28; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    font-size: 16px; line-height: 1.5; padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  header { background: var(--accent); color: #fff; padding: calc(14px + env(safe-area-inset-top)) 16px 14px; }
+  header h1 { margin: 0; font-size: 19px; }
+  header p { margin: 2px 0 0; font-size: 13px; opacity: .85; }
+  main { max-width: 560px; margin: 0 auto; padding: 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+  .card.off { opacity: .55; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .row + .row, .field + .field, .row + .field { margin-top: 12px; }
+  .field label.t { display: block; font-size: 13px; color: var(--sub); margin-bottom: 4px; }
+  input[type=text], input[type=password], input[type=time], select {
+    width: 100%; font-size: 16px; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--text); appearance: none; -webkit-appearance: none; }
+  select { background-image: linear-gradient(45deg, transparent 50%, var(--sub) 50%), linear-gradient(135deg, var(--sub) 50%, transparent 50%);
+    background-position: calc(100% - 18px) 55%, calc(100% - 13px) 55%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 32px; }
+  .name { font-size: 17px; font-weight: 600; border: none !important; background: transparent !important; padding: 4px 0 !important; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .days button { padding: 10px 0; border-radius: 10px; border: 1px solid var(--line); background: var(--chip);
+    color: var(--text); font-size: 15px; }
+  .days button.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .days button.sun:not(.on) { color: #d9534f; } .days button.sat:not(.on) { color: #3b7ddd; }
+  .presets { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  .presets button { font-size: 13px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); background: transparent; color: var(--sub); }
+  .switch { position: relative; width: 52px; height: 30px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch span { position: absolute; inset: 0; background: var(--line); border-radius: 99px; transition: .2s; }
+  .switch span::before { content: ""; position: absolute; width: 24px; height: 24px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .2s; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+  .switch input:checked + span { background: var(--accent); }
+  .switch input:checked + span::before { transform: translateX(22px); }
+  .btn { display: block; width: 100%; padding: 13px; border-radius: 12px; border: none; font-size: 16px; font-weight: 600; }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.ghost { background: var(--accent-weak); color: var(--accent); }
+  .btn.del { background: transparent; color: var(--danger); font-weight: 500; padding: 8px; margin-top: 8px; }
+  .btn:disabled { opacity: .5; }
+  .summary { font-size: 13px; color: var(--sub); margin-top: 10px; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line);
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
+  .bar .in { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }
+  #toast { position: fixed; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    background: #222; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; max-width: 90vw; opacity: 0; transition: .25s; pointer-events: none; z-index: 9; }
+  #toast.show { opacity: 1; }
+  details summary { cursor: pointer; font-weight: 600; }
+  details p, details li { font-size: 14px; color: var(--sub); }
+  .dirty { color: var(--danger); font-size: 13px; text-align: center; margin: -4px 0 8px; display: none; }
+  .dirty.show { display: block; }
+  h2 { font-size: 15px; margin: 18px 4px 8px; color: var(--sub); }
+</style>
+</head>
+<body>
+<header>
+  <h1>🚃 JR遅延通知 設定</h1>
+  <p>手稲〜札幌間 ・ LINEでお知らせ</p>
+</header>
+
+<main>
+  <div id="setupCard" class="card" hidden>
+    <b>はじめに：GitHubの鍵を登録</b>
+    <p style="font-size:14px;color:var(--sub);margin:6px 0 10px">保存するには、このリポジトリ専用の鍵（トークン）が必要です。作り方は README を見てください。鍵はこのスマホの中だけに保存されます。</p>
+    <div class="field"><input id="tokenInput" type="password" placeholder="github_pat_…" autocomplete="off"></div>
+    <div class="field"><button class="btn primary" id="tokenSave">鍵を登録</button></div>
+  </div>
+
+  <div id="rules"></div>
+  <button class="btn ghost" id="addRule">＋ 通知の条件を追加</button>
+
+  <h2>共通の設定</h2>
+  <div class="card">
+    <div class="field">
+      <label class="t">対象にする列車（発車予定時刻が）</label>
+      <div class="grid2">
+        <select id="wBefore"></select>
+        <select id="wAfter"></select>
+      </div>
+    </div>
+  </div>
+
+  <h2>その他</h2>
+  <div class="card">
+    <details>
+      <summary>接続設定</summary>
+      <div class="field" style="margin-top:10px"><label class="t">リポジトリ（ユーザー名/リポジトリ名）</label><input id="repoInput" type="text" placeholder="username/jr-delay-line"></div>
+      <div class="field"><label class="t">GitHubの鍵</label><input id="tokenInput2" type="password" placeholder="登録済みなら空欄のまま" autocomplete="off"></div>
+      <div class="field"><button class="btn ghost" id="connSave">接続設定を保存</button></div>
+      <div class="field"><button class="btn del" id="tokenClear">このスマホから鍵を削除</button></div>
+    </details>
+  </div>
+</main>
+
+<div class="bar"><div class="in">
+  <button class="btn ghost" id="checkNow">今すぐ<br>チェック</button>
+  <div>
+    <div class="dirty" id="dirty">未保存の変更があります</div>
+    <button class="btn primary" id="save">保存</button>
+  </div>
+</div></div>
+<div id="toast"></div>
+
+<script>
+const STATIONS = {
+  "手稲": ["札幌・岩見沢方面", "小樽方面"],
+  "稲積公園": ["札幌・岩見沢方面", "小樽方面"],
+  "発寒": ["札幌・岩見沢方面", "小樽方面"],
+  "発寒中央": ["札幌・岩見沢方面", "小樽方面"],
+  "琴似": ["札幌・岩見沢方面", "小樽方面"],
+  "桑園": ["札幌方面", "小樽方面"],
+  "札幌": ["小樽方面"],
+};
+const DAYS = ["日","月","火","水","木","金","土"];
+const INTERVALS = [1, 2, 3, 5, 10, 15, 30];
+const DELAYS = [1, 3, 5, 10, 15, 20, 30];
+const WORKFLOW = "jr-delay.yml";
+
+let settings = { rules: [], windowBefore: 30, windowAfter: 60 };
+let sha = null, dirty = false;
+
+// ---------- 保存領域（ブラウザ） ----------
+const store = {
+  get(k) { try { return localStorage.getItem(k) || ""; } catch { return ""; } },
+  set(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} },
+};
+function repo() {
+  const saved = store.get("jr_repo");
+  if (saved) return saved;
+  const m = location.hostname.match(/^([^.]+)\.github\.io$/i);
+  const seg = location.pathname.split("/").filter(Boolean)[0];
+  return m && seg ? `${m[1]}/${seg}` : "";
+}
+const token = () => store.get("jr_token");
+
+// ---------- 画面部品 ----------
+const $ = (s, el = document) => el.querySelector(s);
+function toast(msg, ms = 2600) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), ms);
+}
+function setDirty(v) { dirty = v; $("#dirty").classList.toggle("show", v); }
+function opt(value, label, sel) { const o = document.createElement("option"); o.value = value; o.textContent = label; if (sel) o.selected = true; return o; }
+function h(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+  }
+  kids.flat().forEach(c => c != null && e.append(c));
+  return e;
+}
+
+function summary(r) {
+  const d = r.days.length === 7 ? "毎日" : r.days.join() === "1,2,3,4,5" ? "平日" : r.days.join() === "0,6" ? "土日" : r.days.map(i => DAYS[i]).join("・");
+  return `${d} ${r.start}〜${r.end}・${r.interval}分ごと・${r.minDelay}分以上の遅れ／運休で通知`;
+}
+
+function renderRule(r) {
+  const card = h("div", { class: "card" + (r.enabled ? "" : " off") });
+  const sum = h("div", { class: "summary" });
+  const upd = () => { sum.textContent = summary(r); card.classList.toggle("off", !r.enabled); setDirty(true); };
+
+  // 名前とオンオフ
+  const name = h("input", { type: "text", class: "name", value: r.name || "", placeholder: "名前（例：朝の通勤）" });
+  name.oninput = () => { r.name = name.value; setDirty(true); };
+  const sw = h("label", { class: "switch" }, h("input", { type: "checkbox" }), h("span"));
+  $("input", sw).checked = r.enabled;
+  $("input", sw).onchange = e => { r.enabled = e.target.checked; upd(); };
+
+  // 駅・方面
+  const st = h("select"); Object.keys(STATIONS).forEach(s => st.append(opt(s, s + "駅", s === r.station)));
+  const dir = h("select");
+  const fillDir = () => {
+    dir.innerHTML = "";
+    const list = STATIONS[r.station];
+    if (!list.includes(r.direction)) r.direction = list[0];
+    list.forEach(d => dir.append(opt(d, d.replace("・岩見沢", ""), d === r.direction)));
+  };
+  fillDir();
+  st.onchange = () => { r.station = st.value; fillDir(); upd(); };
+  dir.onchange = () => { r.direction = dir.value; upd(); };
+
+  // 曜日
+  const days = h("div", { class: "days" });
+  const paintDays = () => days.querySelectorAll("button").forEach((b, i) => b.classList.toggle("on", r.days.includes(i)));
+  DAYS.forEach((d, i) => days.append(h("button", { type: "button", class: i === 0 ? "sun" : i === 6 ? "sat" : "", onclick: () => {
+    r.days = r.days.includes(i) ? r.days.filter(x => x !== i) : [...r.days, i].sort(); paintDays(); upd();
+  } }, d)));
+  const preset = (label, arr) => h("button", { type: "button", onclick: () => { r.days = arr; paintDays(); upd(); } }, label);
+  paintDays();
+
+  // 時間帯
+  const start = h("input", { type: "time", value: r.start });
+  const end = h("input", { type: "time", value: r.end });
+  start.onchange = () => { r.start = start.value || r.start; upd(); };
+  end.onchange = () => { r.end = end.value || r.end; upd(); };
+
+  // 間隔・遅れ
+  const iv = h("select"); INTERVALS.forEach(v => iv.append(opt(v, `${v}分ごと`, v === r.interval)));
+  iv.onchange = () => { r.interval = +iv.value; upd(); };
+  const md = h("select"); DELAYS.forEach(v => md.append(opt(v, `${v}分以上`, v === r.minDelay)));
+  md.onchange = () => { r.minDelay = +md.value; upd(); };
+
+  const del = h("button", { class: "btn del", type: "button", onclick: () => {
+    if (!confirm(`「${r.name || "この条件"}」を削除しますか？`)) return;
+    settings.rules = settings.rules.filter(x => x !== r); render(); setDirty(true);
+  } }, "この条件を削除");
+
+  card.append(
+    h("div", { class: "row" }, name, sw),
+    h("div", { class: "field" }, h("label", { class: "t" }, "駅と方面"), h("div", { class: "grid2" }, st, dir)),
+    h("div", { class: "field" }, h("label", { class: "t" }, "曜日"), days,
+      h("div", { class: "presets" }, preset("平日", [1,2,3,4,5]), preset("土日", [0,6]), preset("毎日", [0,1,2,3,4,5,6]))),
+    h("div", { class: "field" }, h("label", { class: "t" }, "時間帯"), h("div", { class: "grid2" }, start, end)),
+    h("div", { class: "field" }, h("div", { class: "grid2" },
+      h("div", {}, h("label", { class: "t" }, "確認する間隔"), iv),
+      h("div", {}, h("label", { class: "t" }, "通知する遅れ"), md))),
+    sum, del,
+  );
+  sum.textContent = summary(r);
+  return card;
+}
+
+function render() {
+  const box = $("#rules"); box.innerHTML = "";
+  if (!settings.rules.length) box.append(h("div", { class: "card", style: "color:var(--sub);text-align:center" }, "通知の条件がありません"));
+  settings.rules.forEach(r => box.append(renderRule(r)));
+  const wb = $("#wBefore"), wa = $("#wAfter"); wb.innerHTML = wa.innerHTML = "";
+  [0, 10, 20, 30, 60].forEach(v => wb.append(opt(v, v ? `${v}分前から` : "今から", v === settings.windowBefore)));
+  [30, 60, 90, 120].forEach(v => wa.append(opt(v, `${v}分後まで`, v === settings.windowAfter)));
+  $("#setupCard").hidden = !!token();
+  $("#repoInput").value = repo();
+}
+$("#wBefore").onchange = e => { settings.windowBefore = +e.target.value; setDirty(true); };
+$("#wAfter").onchange = e => { settings.windowAfter = +e.target.value; setDirty(true); };
+
+$("#addRule").onclick = () => {
+  const n = settings.rules.length + 1;
+  settings.rules.push({ id: "r" + Date.now().toString(36), name: `条件${n}`, enabled: true,
+    station: "手稲", direction: "札幌・岩見沢方面", days: [1,2,3,4,5], start: "06:00", end: "09:00", interval: 2, minDelay: 5 });
+  render(); setDirty(true);
+  window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+};
+
+// ---------- GitHub API ----------
+async function gh(path, opts = {}) {
+  const headers = { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", ...(opts.headers || {}) };
+  if (token()) headers.Authorization = `Bearer ${token()}`;
+  const res = await fetch(`https://api.github.com/repos/${repo()}${path}`, { ...opts, headers, cache: "no-store" });
+  if (!res.ok) {
+    let msg = res.status + "";
+    try { msg += " " + (await res.json()).message; } catch {}
+    const err = new Error(msg); err.status = res.status; throw err;
+  }
+  return res.status === 204 ? null : res.json();
+}
+const b64dec = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, "")), c => c.charCodeAt(0)));
+const b64enc = s => { let b = ""; new TextEncoder().encode(s).forEach(c => b += String.fromCharCode(c)); return btoa(b); };
+
+async function load() {
+  if (!repo()) { toast("接続設定でリポジトリを入力してください", 4000); render(); return; }
+  try {
+    const f = await gh("/contents/settings.json");
+    sha = f.sha;
+    const s = JSON.parse(b64dec(f.content));
+    settings = { windowBefore: 30, windowAfter: 60, ...s, rules: (s.rules || []).map(r => ({
+      enabled: true, days: [1,2,3,4,5], interval: 2, minDelay: 5, ...r })) };
+    render(); setDirty(false);
+  } catch (e) {
+    render(); toast("設定を読み込めませんでした（" + e.message + "）", 5000);
+  }
+}
+
+function validate() {
+  for (const r of settings.rules) {
+    if (!r.days.length) return `「${r.name}」の曜日を1つ以上選んでください`;
+    if (r.start === r.end) return `「${r.name}」の開始と終了が同じです`;
+  }
+  return null;
+}
+
+$("#save").onclick = async () => {
+  if (!token()) { toast("先にGitHubの鍵を登録してください"); $("#setupCard").hidden = false; window.scrollTo(0, 0); return; }
+  const err = validate(); if (err) { toast(err, 4000); return; }
+  const btn = $("#save"); btn.disabled = true; btn.textContent = "保存中…";
+  const body = JSON.stringify(settings, null, 1) + "\n";
+  const put = () => gh("/contents/settings.json", { method: "PUT", body: JSON.stringify({
+    message: "設定を更新", content: b64enc(body), sha }) });
+  try {
+    let r;
+    try { r = await put(); }
+    catch (e) {
+      if (e.status !== 409 && e.status !== 422) throw e;
+      sha = (await gh("/contents/settings.json")).sha; r = await put();  // 他で更新されていた場合はやり直し
+    }
+    sha = r.content.sha; setDirty(false); toast("保存しました ✓ 次の確認から反映されます");
+  } catch (e) {
+    toast(e.status === 401 || e.status === 403 || e.status === 404 ? "保存できません：鍵の権限かリポジトリ名を確認してください" : "保存に失敗：" + e.message, 5000);
+  } finally { btn.disabled = false; btn.textContent = "保存"; }
+};
+
+$("#checkNow").onclick = async () => {
+  if (!token()) { toast("先にGitHubの鍵を登録してください"); return; }
+  if (dirty && !confirm("未保存の変更があります。保存済みの設定でチェックしますか？")) return;
+  const btn = $("#checkNow"); btn.disabled = true;
+  try {
+    const info = await gh("");
+    await gh(`/actions/workflows/${WORKFLOW}/dispatches`, { method: "POST",
+      body: JSON.stringify({ ref: info.default_branch, inputs: { mode: "once" } }) });
+    toast("チェックを開始しました。1分ほどでLINEに結果が届きます", 4000);
+  } catch (e) {
+    toast(e.status === 403 || e.status === 404 ? "実行できません：鍵に Actions の権限があるか確認してください" : "失敗：" + e.message, 5000);
+  } finally { btn.disabled = false; }
+};
+
+$("#tokenSave").onclick = () => {
+  const v = $("#tokenInput").value.trim(); if (!v) return;
+  store.set("jr_token", v); $("#tokenInput").value = ""; toast("鍵を登録しました"); load();
+};
+$("#connSave").onclick = () => {
+  const rp = $("#repoInput").value.trim().replace(/^https?:\/\/github\.com\//, "").replace(/\/$/, "");
+  store.set("jr_repo", rp);
+  const tk = $("#tokenInput2").value.trim(); if (tk) store.set("jr_token", tk);
+  $("#tokenInput2").value = ""; toast("接続設定を保存しました"); load();
+};
+$("#tokenClear").onclick = () => { if (confirm("このスマホから鍵を削除しますか？")) { store.set("jr_token", ""); render(); toast("削除しました"); } };
+window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+
+load();
+</script>
+</body>
+</html>
