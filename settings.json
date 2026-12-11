@@ -18,14 +18,10 @@
    "station": "手稲",
    "direction": "札幌・岩見沢方面",
    "start": "05:00",
-   "end": "07:00"
+   "end": "10:00"
   },
   {
-   "id": "rmxh9godd",
-   "name": "帰り",
    "enabled": true,
-   "station": "札幌",
-   "direction": "小樽方面",
    "days": [
     1,
     2,
@@ -33,10 +29,14 @@
     4,
     5
    ],
-   "start": "14:00",
-   "end": "16:30",
    "interval": 5,
-   "minDelay": 3
+   "minDelay": 3,
+   "id": "rmxh9godd",
+   "name": "帰り",
+   "station": "札幌",
+   "direction": "小樽方面",
+   "start": "14:00",
+   "end": "16:30"
   }
  ]
 }
