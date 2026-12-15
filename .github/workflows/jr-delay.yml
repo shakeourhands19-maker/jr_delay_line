@@ -2,20 +2,21 @@ name: JR遅延チェック
 
 on:
   schedule:
-    # 30分おきに起動（日本時間・UTCに関係なく毎日）。
-    # 設定画面で決めた時間帯が近くなければ数秒で終了、
-    # 時間帯に入っていればその間ずっと動き続けて、設定した間隔で確認します。
+    # 予備の起動（GitHubの定期実行は大きく遅れたり飛ばされたりするため、
+    # メインの起動は外部サービス cron-job.org から30分おきに行う。README参照）
+    # 時間帯が近くなければ数秒で終了、時間帯中はずっと動き続けて設定した間隔で確認します。
     - cron: "7,37 * * * *"
   workflow_dispatch:
     inputs:
       mode:
-        description: "once = 今すぐ1回チェックして結果をLINEに送る / loop = 通常動作"
+        description: "loop = 通常動作 / once = 今すぐ1回チェックして結果をLINEに送る"
         type: choice
-        options: [once, loop]
-        default: once
+        options: [loop, once]
+        default: loop
 
 permissions:
   contents: write
+  actions: write   # 時間帯が長いとき、次の回を自分で起動するため
 
 concurrency:
   # 定期実行どうしは重ならないようにする（今すぐチェックは別枠）
@@ -34,6 +35,7 @@ jobs:
           python-version: "3.12"
 
       - name: 遅延チェック
+        id: check
         timeout-minutes: 350
         env:
           LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
@@ -57,3 +59,9 @@ jobs:
               sleep 5
             done
           fi
+
+      - name: 次の回を起動（時間帯が続く場合）
+        if: always() && steps.check.outputs.chain == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run jr-delay.yml --ref "$GITHUB_REF_NAME" -f mode=loop

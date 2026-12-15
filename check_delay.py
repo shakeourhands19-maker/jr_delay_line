@@ -383,6 +383,21 @@ def run_loop():
             break
         time.sleep(max(1, min(60, max(5, min(waits)), remaining)))
 
+    # 最長時間で終わったのに、まだ時間帯の途中（またはすぐ次が始まる）なら、
+    # 次の回を起動するようワークフローに伝える（確認を途切れさせないため）
+    if time.monotonic() - started >= max_sec - 120 and settings:
+        now = now_jst()
+        rules = [r for r in settings.get("rules", []) if r.get("station") in STATIONS]
+        need = any(rule_active(r, now) for r in rules) or any(
+            (m := minutes_until_start(r, now)) is not None and m <= lookahead for r in rules
+        )
+        if need:
+            print(f"{now:%H:%M} 時間帯が続くため次の回を起動します")
+            out = os.environ.get("GITHUB_OUTPUT")
+            if out:
+                with open(out, "a") as f:
+                    f.write("chain=1\n")
+
 
 def main():
     if os.environ.get("MODE", "loop") == "once":

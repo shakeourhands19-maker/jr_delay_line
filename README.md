@@ -77,13 +77,61 @@ JR北海道「各駅運行情報」のデータを確認し、**運休・部分�
 4. **今すぐチェック** を押す → 1分ほどで LINE に結果が届けば完成
 5. 共有ボタン →「ホーム画面に追加」でアプリのように使えます
 
+### 7. 確実に起動させる（cron-job.org）
+
+GitHub 自身の定期実行は、混雑時に数時間単位で飛ばされることがあります。
+そこで無料サービス **cron-job.org** から30分おきに「起動して」と指示を送ります。
+
+**7-1. 起動専用の鍵を作る**（手順5と同じ画面）
+
+- Token name：`jr_delay_line 起動用`
+- Expiration：1年など
+- Repository access：Only select repositories → `jr_delay_line`
+- Permissions：**Actions** だけを追加して **Read and write**（Contents は不要）
+- Generate token → `github_pat_…` をコピー
+
+**7-2. cron-job.org に登録する**（パソコン推奨）
+
+1. https://cron-job.org/ で無料アカウントを作成（メールアドレスで登録）
+2. 「CREATE CRONJOB」を押し、次のとおり入力：
+
+| 項目 | 入力する値 |
+|---|---|
+| Title | `JR遅延チェック起動` |
+| URL | `https://api.github.com/repos/shakeourhands19-maker/jr_delay_line/actions/workflows/jr-delay.yml/dispatches` |
+| Execution schedule | **Every 30 minutes** |
+
+3. 画面上部の「**ADVANCED**」タブを開いて、次のとおり入力：
+
+| 項目 | 入力する値 |
+|---|---|
+| Time zone | `Asia/Tokyo` |
+| Request method | **POST** |
+| Request body | `{"ref":"main","inputs":{"mode":"loop"}}` |
+
+   「Headers」の「ADD」で次の4つを追加（Key と Value）：
+
+| Key | Value |
+|---|---|
+| `Authorization` | `Bearer github_pat_…`（7-1の鍵。`Bearer` と半角スペースのあとに貼り付け） |
+| `Accept` | `application/vnd.github+json` |
+| `X-GitHub-Api-Version` | `2022-11-28` |
+| `Content-Type` | `application/json` |
+
+4. 「CREATE」で保存
+5. 一覧の「TEST RUN」を押して、結果が **204** なら成功
+   （GitHub の Actions タブに「workflow_dispatch」の実行が増えます）
+   - 401 / 403：鍵の貼り付けミスか、Actions の権限不足
+   - 404：URL の打ち間違い
+   - 422：Request body の打ち間違い
+
 ---
 
 ## しくみ
 
-- GitHub が30分おきに起動し、設定した時間帯が近ければ待機、時間帯に入ったら
+- cron-job.org（予備として GitHub 自身も）が30分おきに起動し、設定した時間帯が近ければ待機、時間帯に入ったら
   **その間ずっと動き続けて、設定した間隔（1分〜）でJRのデータを確認** します
-- 1回の起動で動けるのは約6時間です。それより長い時間帯は自動で起動し直します
+- 1回の起動で動けるのは約6時間です。それより長い時間帯は、終わる直前に自分で次の回を起動します
 - 設定画面で保存した内容は、動作中でも1分以内に反映されます
 - 「今すぐチェック」は時間帯に関係なく、有効な条件をすべて確認して結果（異常なしも含む）を送ります
 
@@ -92,7 +140,9 @@ JR北海道「各駅運行情報」のデータを確認し、**運休・部分�
 - **「⚠️ JR運行情報を取得できない状態が続いています」が届く**
   → JR側のアクセス制限で GitHub から読めていない可能性があります。Claude に相談してください
 - **何も届かない**
-  → リポジトリの **Actions** タブで実行履歴を開き、ログを確認します
+  → リポジトリの **Actions** タブで実行履歴を開き、時間帯の最初に実行が始まっているか確認します。
+  始まっていなければ cron-job.org の実行履歴（History）でエラーが出ていないか確認します
+  （鍵の期限切れなら、作り直して Authorization を差し替え）
 - **しばらく使わなかったら止まった**
   → 60日間リポジトリに動きがないと GitHub が定期実行を止めます。
   Actions タブで「Enable workflow」を押してください（設定を保存したり通知が送られたりしていれば止まりません）
