@@ -187,6 +187,10 @@ def find_problems(rule, core, now_data, now, settings):
             d = status.get(t["cbango"])
             if not d:
                 continue
+            # tsuka: 0=この駅を通過済み（もう乗れない）、2=まだこの駅に来ていない
+            # 出発駅を出たあとの遅れ・運休は関係ないので通知しない
+            if d.get("tsuka") == 0:
+                continue
             mark = d.get("unkouMark")
             chien = int(d.get("chien") or 0)
             detail = d.get("statusDetail", "")
