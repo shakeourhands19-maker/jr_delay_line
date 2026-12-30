@@ -6,6 +6,20 @@
     "kind": "運休",
     "chien": 0
    }
+  },
+  "rmxh9godd": {
+   "218M": {
+    "kind": "4分遅れ",
+    "chien": 4
+   },
+   "4923M": {
+    "kind": "6分遅れ",
+    "chien": 6
+   },
+   "222M": {
+    "kind": "4分遅れ",
+    "chien": 4
+   }
   }
  },
  "fetch_error_notified": false
