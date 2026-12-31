@@ -3,7 +3,7 @@
  "windowAfter": 30,
  "rules": [
   {
-   "enabled": true,
+   "enabled": false,
    "days": [
     1,
     2,
@@ -21,7 +21,7 @@
    "end": "10:00"
   },
   {
-   "enabled": true,
+   "enabled": false,
    "days": [
     1,
     2,
